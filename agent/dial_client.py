@@ -11,37 +11,25 @@ from agent.mcp_client import MCPClient
 class DialClient:
     """Handles AI model interactions and integrates with MCP client"""
 
-def __init__(self):
-        self.tools = []
-        self.mcp_client = None
-        self.openai = AsyncAzureOpenAI(
-            api_key="dummy-key", azure_endpoint="https://dummy.openai.azure.com/", api_version="2025-01-01-preview"
-        )
-    
-    def set_tools_and_client(self, tools: list[dict[str, Any]], mcp_client: MCPClient):
+    def __init__(self, api_key: str, endpoint: str, tools: list[dict[str, Any]], mcp_client: MCPClient):
         self.tools = tools
         self.mcp_client = mcp_client
+        self.openai = AsyncAzureOpenAI(
+            api_key=api_key,
+            azure_endpoint=endpoint,
+            api_version="2025-01-01-preview"
+        )
 
     def _collect_tool_calls(self, tool_deltas):
         """Convert streaming tool call deltas to complete tool calls"""
-        tool_dict = defaultdict(
-            lambda: {
-                "id": None,
-                "function": {"arguments": "", "name": None},
-                "type": None,
-            }
-        )
+        tool_dict = defaultdict(lambda: {"id": None, "function": {"arguments": "", "name": None}, "type": None})
 
         for delta in tool_deltas:
             idx = delta.index
-            if delta.id:
-                tool_dict[idx]["id"] = delta.id
-            if delta.function.name:
-                tool_dict[idx]["function"]["name"] = delta.function.name
-            if delta.function.arguments:
-                tool_dict[idx]["function"]["arguments"] += delta.function.arguments
-            if delta.type:
-                tool_dict[idx]["type"] = delta.type
+            if delta.id: tool_dict[idx]["id"] = delta.id
+            if delta.function.name: tool_dict[idx]["function"]["name"] = delta.function.name
+            if delta.function.arguments: tool_dict[idx]["function"]["arguments"] += delta.function.arguments
+            if delta.type: tool_dict[idx]["type"] = delta.type
 
         return list(tool_dict.values())
 
@@ -53,7 +41,7 @@ def __init__(self):
                 "messages": [msg.to_dict() for msg in messages],
                 "tools": self.tools,
                 "temperature": 0.0,
-                "stream": True,
+                "stream": True
             }
         )
 
@@ -77,7 +65,7 @@ def __init__(self):
         return Message(
             role=Role.AI,
             content=content,
-            tool_calls=self._collect_tool_calls(tool_deltas) if tool_deltas else [],
+            tool_calls=self._collect_tool_calls(tool_deltas) if tool_deltas else []
         )
 
     async def get_completion(self, messages: list[Message]) -> Message:
@@ -103,29 +91,25 @@ def __init__(self):
         for tool_call in ai_message.tool_calls:
             tool_name = tool_call["function"]["name"]
             tool_args = json.loads(tool_call["function"]["arguments"])
-            tool_call_id = tool_call["id"]
 
             try:
-                result = await self.mcp_client.call_tool(tool_name, tool_args)
-                messages.append(
-                    Message(role=Role.TOOL, content=result, tool_call_id=tool_call_id)
-                )
-            except Exception as e:
-                error_message = f"Error calling tool {tool_name}: {str(e)}"
+                tool_result = await self.mcp_client.call_tool(tool_name, tool_args)
+
+                # Add tool result to history
                 messages.append(
                     Message(
-                        role=Role.TOOL, content=error_message, tool_call_id=tool_call_id
+                        role=Role.TOOL,
+                        content=str(tool_result),
+                        tool_call_id=tool_call["id"],
                     )
                 )
-
-    async def chat_completion(self, messages: list[Message], tools: list[dict[str, Any]]):
-        """Simple chat completion method for compatibility"""
-        self.tools = tools
-        response = await self.openai.chat.completions.create(
-            model="gpt-4o",
-            messages=[msg.to_dict() for msg in messages],
-            tools=tools,
-            temperature=0.0,
-            stream=False
-        )
-        return response
+            except Exception as e:
+                error_msg = f"Error: {e}"
+                print(f"Error: {error_msg}")
+                messages.append(
+                    Message(
+                        role=Role.TOOL,
+                        content=error_msg,
+                        tool_call_id=tool_call["id"],
+                    )
+                )

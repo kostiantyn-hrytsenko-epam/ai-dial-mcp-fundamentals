@@ -19,7 +19,7 @@ from user_client import UserClient
 #       - host is "0.0.0.0",
 #       - port is 8005,
 # 2. Create UserClient
-mcp = FastMCP(name="users-management-mcp-server", host="0.0.0.0", port=8005)
+mcp = FastMCP(name="users-management-mcp-server", host="0.0.0.0", port=8005, log_level="DEBUG")
 user_client = UserClient()
 
 
@@ -64,17 +64,10 @@ async def delete_user(user_id: int) -> str:
     name="search_user",
     description="Search for users based on various criteria such as name, surname, email, or gender. Use this when you need to find users matching specific conditions.",
 )
-async def search_user(
-    name: Optional[str] = None,
-    surname: Optional[str] = None,
-    email: Optional[str] = None,
-    gender: Optional[str] = None,
-) -> str:
+async def search_user(search_user_request: UserSearchRequest) -> str:
+    """Searches for users by name, surname, email and gender"""
     try:
-        results = await user_client.search_users(
-            name=name, surname=surname, email=email, gender=gender
-        )
-        return results
+        return await user_client.search_users(**search_user_request.model_dump())
     except Exception as e:
         return f"Search failed: {str(e)}"
 
@@ -83,50 +76,10 @@ async def search_user(
     name="add_user",
     description="Create a new user in the system with provided details. Use this when you need to register a new user.",
 )
-async def add_user(
-    name: str,
-    surname: str,
-    email: str,
-    about_me: str,
-    phone: Optional[str] = None,
-    date_of_birth: Optional[str] = None,
-    gender: Optional[str] = None,
-    company: Optional[str] = None,
-    salary: Optional[float] = None,
-    country: Optional[str] = None,
-    city: Optional[str] = None,
-    street: Optional[str] = None,
-    flat_house: Optional[str] = None,
-    num: Optional[str] = None,
-    cvv: Optional[str] = None,
-    exp_date: Optional[str] = None,
-) -> str:
+async def add_user(user_create_request: UserCreate) -> str:
+    """Creates a new user with all provided details"""
     try:
-        address = None
-        if country and city and street and flat_house:
-            address = Address(
-                country=country, city=city, street=street, flat_house=flat_house
-            )
-
-        credit_card = None
-        if num and cvv and exp_date:
-            credit_card = CreditCard(num=num, cvv=cvv, exp_date=exp_date)
-
-        user_create = UserCreate(
-            name=name,
-            surname=surname,
-            email=email,
-            about_me=about_me,
-            phone=phone,
-            date_of_birth=date_of_birth,
-            gender=gender,
-            company=company,
-            salary=salary,
-            address=address,
-            credit_card=credit_card,
-        )
-        result = await user_client.add_user(user_create)
-        return result
+        return await user_client.add_user(user_create_request)
     except Exception as e:
         return f"Failed to add user: {str(e)}"
 
@@ -135,51 +88,10 @@ async def add_user(
     name="update_user",
     description="Update existing user information by their unique ID. Use this when you need to modify user details.",
 )
-async def update_user(
-    user_id: int,
-    name: Optional[str] = None,
-    surname: Optional[str] = None,
-    email: Optional[str] = None,
-    about_me: Optional[str] = None,
-    phone: Optional[str] = None,
-    date_of_birth: Optional[str] = None,
-    gender: Optional[str] = None,
-    company: Optional[str] = None,
-    salary: Optional[float] = None,
-    country: Optional[str] = None,
-    city: Optional[str] = None,
-    street: Optional[str] = None,
-    flat_house: Optional[str] = None,
-    num: Optional[str] = None,
-    cvv: Optional[str] = None,
-    exp_date: Optional[str] = None,
-) -> str:
+async def update_user(user_id: int, user_update_request: UserUpdate) -> str:
+    """Updates an existing user with provided details"""
     try:
-        address = None
-        if country and city and street and flat_house:
-            address = Address(
-                country=country, city=city, street=street, flat_house=flat_house
-            )
-
-        credit_card = None
-        if num and cvv and exp_date:
-            credit_card = CreditCard(num=num, cvv=cvv, exp_date=exp_date)
-
-        user_update = UserUpdate(
-            name=name,
-            surname=surname,
-            email=email,
-            about_me=about_me,
-            phone=phone,
-            date_of_birth=date_of_birth,
-            gender=gender,
-            company=company,
-            salary=salary,
-            address=address,
-            credit_card=credit_card,
-        )
-        result = await user_client.update_user(user_id, user_update)
-        return result
+        return await user_client.update_user(user_id, user_update_request)
     except Exception as e:
         return f"Failed to update user with ID {user_id}: {str(e)}"
 
