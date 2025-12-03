@@ -19,7 +19,9 @@ from user_client import UserClient
 #       - host is "0.0.0.0",
 #       - port is 8005,
 # 2. Create UserClient
-mcp = FastMCP(name="users-management-mcp-server", host="0.0.0.0", port=8005, log_level="DEBUG")
+mcp = FastMCP(
+    name="users-management-mcp-server", host="0.0.0.0", port=8005, log_level="DEBUG"
+)
 user_client = UserClient()
 
 
@@ -94,6 +96,18 @@ async def update_user(user_id: int, user_update_request: UserUpdate) -> str:
         return await user_client.update_user(user_id, user_update_request)
     except Exception as e:
         return f"Failed to update user with ID {user_id}: {str(e)}"
+
+
+@mcp.tool(
+    name="count_users",
+    description="Count users based on various criteria such as name, surname, email, or gender. Use this when you need to know how many users match specific conditions.",
+)
+async def count_users(search_user_request: UserSearchRequest) -> str:
+    """Counts users by name, surname, email and gender"""
+    try:
+        return await user_client.count_users(**search_user_request.model_dump())
+    except Exception as e:
+        return f"Count failed: {str(e)}"
 
 
 # ==================== MCP RESOURCES ====================
